@@ -26,6 +26,11 @@ extension Color {
         light: .white,
         dark: UIColor(white: 0x30 / 255, alpha: 1)
     )
+    
+    static let appAccentColor = Color(
+        light: UIColor(red: 0.78, green: 0.35, blue: 0.23, alpha: 1),
+        dark: UIColor(red: 0.78, green: 0.35, blue: 0.23, alpha: 1)
+    )
 
     private init(light: UIColor, dark: UIColor) {
         self.init(UIColor { traits in traits.userInterfaceStyle == .dark ? dark : light }
