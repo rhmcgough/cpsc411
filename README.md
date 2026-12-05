@@ -39,12 +39,12 @@ All data is stored locally with `UserDefaults` directly using `@AppStorage`. No 
 ## Summary of Requirements:
 This section outlined how our projects fulfills the requirements set in the [project outline](https://drive.google.com/file/d/1ygVFZsbv3fsJVS1zV-4GAQ6bxSk9PXS4/view).
 
-# SwiftUI Application Structure and Navigation
+### SwiftUI Application Structure and Navigation
 - Screens: Home, Search, Create, Favorites, Account, RecipeDetailSheet, CreatedRecipeDetail
 - Navigation: `TabView`, `NavigationStack`, `.sheet` (API Recipe Details), `NavigationLink` (created recipe details), overelay (success screen)
 - Dynamic Content: recipes load live from TheMealDB, Favorites and MyRecipes show the logged in user's data. 
 
-# Swift Data Structures and Types
+### Swift Data Structures and Types
 - Array: recipe lists, categories, ingredient lists
 - Struct: `TheMealDB.Meal`, `TheMealDB.MealDetail`, `Recipe`, `UserAccount`
 - Class: `TheMealDB` shared API service, `Created Recipes` for stored user recipes.
@@ -52,24 +52,24 @@ This section outlined how our projects fulfills the requirements set in the [pro
 - Dictionary: ffull recipe JSON decodded as `[String: String]` in `MealDetail.fields`
 - Tuple: `(name, measure)` ingredient pairs. 
 
-# WebAPI Integration
+### WebAPI Integration
 - Uses TheMealDB's free public API. No API key required
 - Uses endpoints `search.php` (to search by name), `filter.php` (to search by filter), and `lookup.php` to fetch the full recipe.
 - Loading and Error states on Home and with retry on Search and RecipeDetailSheet (`LoadingView`)
 
-# SwiftUI Elements and User Interaction
+#### SwiftUI Elements and User Interaction
 - Uses List, Form, TextField, SecureField, TextEditor, PhotosPicker, Menu, Alert, Button, ScrollView, LazyVGrid, AsyncImage, ContentUnavailableView, sheets
 - User input changes app data and state: search, category filters, login/registration, favorites, recipe creation and deletion
 
-# Persistent Data and User Data
+### Persistent Data and User Data
 - Accounts, favorites and created recipes are saved in UserDefaults and remain after relaunching the app 
 - Each user has their own favorites and created recipes. Users can add and delete both favorites and created recipes
 
-# Animation, Appearance, and Usability
+### Animation, Appearance, and Usability
 - Animated success screen after creating a recipe
 - Light and Dark Mode colors defined once in Theme.swift and used on every screen
 
-# Version Control and Documentation
+### Version Control and Documentation
 - GitHub repository with commits from all team members
 - This README
 
