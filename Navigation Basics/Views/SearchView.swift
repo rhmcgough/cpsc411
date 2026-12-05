@@ -6,6 +6,9 @@ struct SearchView: View {
     @State private var selectedCategory = "All"
     @State private var meals: [TheMealDB.Meal] = []
     @State private var selectedRecipe: TheMealDB.Meal?
+    
+    @State private var isLoading = false
+    @State private var errorMessage: String?
 
     private let backgroundColor = Color.appBackground
 
@@ -175,6 +178,7 @@ struct SearchView: View {
                         }
                     }
 
+                    
                     // MARK: Recipe Results
 
                     VStack(alignment: .leading, spacing: 15) {
@@ -196,7 +200,20 @@ struct SearchView: View {
                                 .foregroundStyle(.secondary)
                         }
 
-                        if filteredRecipes.isEmpty {
+                        if isLoading || errorMessage != nil {
+
+                            LoadingView(
+                                isLoading: isLoading,
+                                errorMessage: errorMessage,
+                                retryAction: {
+                                    Task {
+                                        await loadRecipes()
+                                    }
+                                }
+                            )
+                            .frame(minHeight: 200)
+
+                        } else if filteredRecipes.isEmpty {
 
                             ContentUnavailableView(
                                 "No recipes found",
@@ -217,12 +234,17 @@ struct SearchView: View {
                                 ForEach(filteredRecipes) { recipe in
 
                                     recipeCard(recipe)
-                                        .contentShape(RoundedRectangle(cornerRadius: 18))
-                                        .onTapGesture { selectedRecipe = recipe }
+                                        .contentShape(
+                                            RoundedRectangle(cornerRadius: 18)
+                                        )
+                                        .onTapGesture {
+                                            selectedRecipe = recipe
+                                        }
                                 }
                             }
                         }
                     }
+
                 }
                 .padding(20)
             }
@@ -231,13 +253,56 @@ struct SearchView: View {
                 RecipeDetailSheet(recipe: recipe)
             }
             .task(id: [searchText, selectedCategory]) {
-                guard !Task.isCancelled else { return }
-                let results = selectedCategory == "All"
-                    ? try? await TheMealDB.shared.searchMeals(query: searchText)
-                    : try? await TheMealDB.shared.filterMeals(category: selectedCategory)
-                if !Task.isCancelled { meals = results ?? [] }
+                await loadRecipes()
             }
             
+        }
+    }
+    
+    // MARK: Load Recipes
+
+    @MainActor
+    private func loadRecipes() async {
+
+        isLoading = true
+        errorMessage = nil
+
+        // Ensure loading state is cleaned up after completion.
+        // A cancelled task should not interfere with a newer request.
+        defer {
+            if !Task.isCancelled {
+                isLoading = false
+            }
+        }
+
+        do {
+
+            let results: [TheMealDB.Meal]
+
+            if selectedCategory == "All" {
+
+                results = try await TheMealDB.shared.searchMeals(
+                    query: searchText
+                )
+
+            } else {
+
+                results = try await TheMealDB.shared.filterMeals(
+                    category: selectedCategory
+                )
+            }
+
+            try Task.checkCancellation()
+
+            meals = results
+
+        } catch is CancellationError {
+
+            return
+
+        } catch {
+
+            errorMessage = "Couldn't load recipes. Please check your internet connection and try again."
         }
     }
 

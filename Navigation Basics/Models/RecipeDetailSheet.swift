@@ -4,6 +4,7 @@
 //
 // Based on MovieDetailSheet introduced in Lab04.
 
+
 import SwiftUI
 
 struct RecipeDetailSheet: View {
@@ -13,66 +14,128 @@ struct RecipeDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var detail: TheMealDB.MealDetail?
+    @State private var isLoading = true
     @State private var errorMessage: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
 
-                AsyncImage(url: URL(string: recipe.strMealThumb ?? "")) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    ProgressView()
-                }
-                .frame(height: 220)
-                .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+        Group {
 
-                Text(recipe.strMeal)
-                    .font(.title2)
-                    .fontWeight(.bold)
+            if isLoading {
 
-                if let detail {
+                LoadingView(
+                    isLoading: true,
+                    errorMessage: nil
+                )
 
-                    Text("Category: \(detail.fields["strCategory"] ?? "N/A")")
-                    Text("Area: \(detail.fields["strArea"] ?? "N/A")")
+            } else if let errorMessage {
 
-                    Text("Ingredients")
+                LoadingView(
+                    isLoading: false,
+                    errorMessage: errorMessage,
+                    retryAction: {
+                        Task {
+                            await loadRecipe()
+                        }
+                    }
+                )
+
+            } else if let detail {
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+
+                        AsyncImage(
+                            url: URL(string: recipe.strMealThumb ?? "")
+                        ) { image in
+                            image
+                                .resizable()
+                                .scaledToFill()
+                        } placeholder: {
+                            ProgressView()
+                        }
+                        .frame(height: 220)
+                        .frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                        Text(recipe.strMeal)
+                            .font(.title2)
+                            .fontWeight(.bold)
+
+                        Text("Category: \(detail.fields["strCategory"] ?? "N/A")")
+
+                        Text("Area: \(detail.fields["strArea"] ?? "N/A")")
+
+                        Text("Ingredients")
+                            .font(.headline)
+
+                        Text(
+                            detail.ingredients
+                                .map { "• \($0.measure) \($0.name)" }
+                                .joined(separator: "\n")
+                        )
+
+                        Text("Instructions")
+                            .font(.headline)
+
+                        Text(
+                            detail.fields["strInstructions"]
+                                ?? "No instructions available."
+                        )
+
+                        Button("Close") {
+                            dismiss()
+                        }
                         .font(.headline)
-                    Text(detail.ingredients.map { "• \($0.measure) \($0.name)" }.joined(separator: "\n"))
-
-                    Text("Instructions")
-                        .font(.headline)
-                    Text(detail.fields["strInstructions"] ?? "No instructions available.")
-
-                } else if let errorMessage {
-                    Text(errorMessage)
-                        .foregroundStyle(.red)
-                } else {
-                    ProgressView("Loading recipe...")
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .background(.blue)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .padding()
                 }
-
-                Button("Close") {
-                    dismiss()
-                }
-                .font(.headline)
-                .padding()
-                .frame(maxWidth: .infinity)
-                .background(.blue)
-                .foregroundStyle(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
             }
-            .padding()
         }
         .presentationBackground(Color.appSecondaryBackground)
-        .task {
-            do {
-                detail = try await TheMealDB.shared.lookupMeal(id: recipe.id)
-            } catch {
-                errorMessage = "Couldn't load this recipe. Check your internet connection and try again."
-            }
+        .task(id: recipe.id) {
+            await loadRecipe()
+        }
+    }
+
+    // MARK: - Load Recipe
+
+    @MainActor
+    private func loadRecipe() async {
+
+        isLoading = true
+        errorMessage = nil
+        detail = nil
+
+        defer {
+            isLoading = false
+        }
+
+        do {
+            // TEMPORARY: Simulate a slow API response
+            //try await Task.sleep(for: .seconds(3))
+            
+            // TEMPORARY: Simulate network failure
+            //throw URLError(.notConnectedToInternet)
+            
+            let result = try await TheMealDB.shared.lookupMeal(
+                id: recipe.id
+            )
+
+            guard !Task.isCancelled else { return }
+
+            detail = result
+
+        } catch {
+
+            guard !Task.isCancelled else { return }
+
+            errorMessage = "Couldn't load this recipe. Check your internet connection and try again."
         }
     }
 }
