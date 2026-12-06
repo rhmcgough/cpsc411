@@ -1,4 +1,6 @@
+
 import SwiftUI
+import UIKit
 
 struct FavoritesView: View {
 
@@ -9,6 +11,16 @@ struct FavoritesView: View {
     private var isLoggedIn = false
 
     @State private var favoriteRecipes: [TheMealDB.Meal] = []
+
+    // Recipe detail sheet
+    @State private var selectedRecipe: TheMealDB.Meal?
+
+    // Editing state
+    @State private var editMode: EditMode = .inactive
+
+    private var isEditing: Bool {
+        editMode == .active
+    }
 
     private var favoritesKey: String {
         "favoriteRecipes_\(currentUsername)"
@@ -41,6 +53,11 @@ struct FavoritesView: View {
                     )
 
                 } else {
+                    Text("Swipe right to view recipe.\nSwipe left to delete.\nLong press to reorder recipes.")
+                        .font(.subheadline)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
 
                     List {
 
@@ -79,25 +96,72 @@ struct FavoritesView: View {
                                 }
 
                                 Spacer()
+                            }
+                            .contentShape(Rectangle())
 
-                                Button {
+                            // Independent long-press recognizer
+                            .overlay {
+
+                                RowLongPressRecognizer(
+                                    isEnabled: !isEditing
+                                ) {
+                                    enterEditMode()
+                                }
+                            }
+
+                            .listRowBackground(
+                                Color.appSecondaryBackground
+                            )
+
+                            // Swipe left: Delete
+                            .swipeActions(
+                                edge: .trailing,
+                                allowsFullSwipe: false
+                            ) {
+
+                                Button(role: .destructive) {
                                     removeFavorite(recipe)
                                 } label: {
 
-                                    Image(systemName: "trash")
-                                        .foregroundStyle(.red)
+                                    Label(
+                                        "Delete",
+                                        systemImage: "trash"
+                                    )
                                 }
-                                .buttonStyle(.plain)
+                                .disabled(isEditing)
                             }
-                            .listRowBackground(Color.appSecondaryBackground)
+
+                            // Swipe right: View recipe
+                            .swipeActions(
+                                edge: .leading,
+                                allowsFullSwipe: true
+                            ) {
+
+                                Button {
+                                    selectedRecipe = recipe
+                                } label: {
+
+                                    Label(
+                                        "View",
+                                        systemImage: "book.fill"
+                                    )
+                                }
+                                .tint(.blue)
+                                .disabled(isEditing)
+                            }
+
+                            // Only allow movement in Edit Mode
+                            .moveDisabled(!isEditing)
                         }
-                        .onDelete(perform: deleteFavorites)
+                        .onMove(perform: moveFavorites)
                     }
+                    .environment(\.editMode, $editMode)
                     .scrollContentBackground(.hidden)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.appBackground)
+
             .navigationTitle(
                 isLoggedIn
                 ? "\(currentUsername)'s Favorites"
@@ -105,18 +169,65 @@ struct FavoritesView: View {
             )
             .navigationBarTitleDisplayMode(.inline)
 
+            // Done button during Edit Mode
+            .toolbar {
+
+                ToolbarItem(placement: .topBarTrailing) {
+
+                    if isEditing {
+
+                        Button("Done") {
+                            exitEditMode()
+                        }
+                        .fontWeight(.semibold)
+                    }
+                }
+            }
+
+            // Recipe detail sheet
+            .sheet(item: $selectedRecipe) { recipe in
+
+                RecipeDetailSheet(recipe: recipe)
+            }
+
             .onAppear {
                 loadFavorites()
             }
 
             .onChange(of: currentUsername) {
+                exitEditMode()
                 loadFavorites()
             }
 
             .onChange(of: isLoggedIn) {
+                exitEditMode()
                 loadFavorites()
             }
         }
+    }
+
+    // MARK: Enter Edit Mode
+
+    private func enterEditMode() {
+
+        guard editMode == .inactive else {
+            return
+        }
+
+        withAnimation(.easeInOut(duration: 0.2)) {
+            editMode = .active
+        }
+    }
+
+    // MARK: Exit Edit Mode
+
+    private func exitEditMode() {
+
+        withAnimation(.easeInOut(duration: 0.2)) {
+            editMode = .inactive
+        }
+
+        saveFavorites()
     }
 
     // MARK: Load Favorites
@@ -142,7 +253,9 @@ struct FavoritesView: View {
 
     // MARK: Remove Favorite
 
-    private func removeFavorite(_ recipe: TheMealDB.Meal) {
+    private func removeFavorite(
+        _ recipe: TheMealDB.Meal
+    ) {
 
         favoriteRecipes.removeAll {
             $0.id == recipe.id
@@ -151,9 +264,18 @@ struct FavoritesView: View {
         saveFavorites()
     }
 
-    private func deleteFavorites(at offsets: IndexSet) {
+    // MARK: Reorder Favorites
 
-        favoriteRecipes.remove(atOffsets: offsets)
+    private func moveFavorites(
+        from source: IndexSet,
+        to destination: Int
+    ) {
+
+        favoriteRecipes.move(
+            fromOffsets: source,
+            toOffset: destination
+        )
+
         saveFavorites()
     }
 
@@ -175,6 +297,78 @@ struct FavoritesView: View {
                 data,
                 forKey: favoritesKey
             )
+        }
+    }
+}
+
+// MARK: - Independent Long Press Recognizer
+
+struct RowLongPressRecognizer: UIViewRepresentable {
+
+    var isEnabled: Bool
+    var onLongPress: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onLongPress: onLongPress)
+    }
+
+    func makeUIView(context: Context) -> UIView {
+
+        let view = UIView()
+        view.backgroundColor = .clear
+
+        let recognizer = UILongPressGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleLongPress(_:))
+        )
+
+        recognizer.minimumPressDuration = 0.5
+        recognizer.allowableMovement = 15
+        recognizer.cancelsTouchesInView = false
+        recognizer.delaysTouchesBegan = false
+        recognizer.delegate = context.coordinator
+        recognizer.isEnabled = isEnabled
+
+        view.addGestureRecognizer(recognizer)
+
+        return view
+    }
+
+    func updateUIView(
+        _ uiView: UIView,
+        context: Context
+    ) {
+
+        context.coordinator.onLongPress = onLongPress
+
+        uiView.gestureRecognizers?.forEach { recognizer in
+            recognizer.isEnabled = isEnabled
+        }
+    }
+
+    class Coordinator: NSObject, UIGestureRecognizerDelegate {
+
+        var onLongPress: () -> Void
+
+        init(onLongPress: @escaping () -> Void) {
+            self.onLongPress = onLongPress
+        }
+
+        @objc func handleLongPress(
+            _ recognizer: UILongPressGestureRecognizer
+        ) {
+
+            if recognizer.state == .began {
+                onLongPress()
+            }
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+
+            return true
         }
     }
 }

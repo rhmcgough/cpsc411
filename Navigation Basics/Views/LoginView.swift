@@ -70,6 +70,7 @@ struct LoginView: View {
                             .listRowBackground(Color.appSecondaryBackground)
                     }
                 }
+                AppearanceSettings()
             }
             .scrollContentBackground(.hidden)
             .background(Color.appBackground)

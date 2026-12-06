@@ -1,41 +1,47 @@
+
 import SwiftUI
 
 struct ContentView: View {
+
+    @AppStorage("selectedTheme") private var selectedTheme = "system"
+
     var body: some View {
         TabView {
-            // 1. Home Page View (Instructor Provided)
+
+            // Home
             HomePageView()
                 .tabItem {
                     Label("Home", systemImage: "house.fill")
                 }
-            
-            // 3. About Us Page View (Instructor Provided)
+
+            // Search
             SearchView()
                 .tabItem {
                     Label("Search", systemImage: "magnifyingglass")
                 }
-            
+
+            // Create
             CreateView()
-                 .tabItem {
-                     Label("Create", systemImage: "plus.circle.fill")
-                 }
+                .tabItem {
+                    Label("Create", systemImage: "plus.circle.fill")
+                }
 
-
-
-            // 2. Favorites Page View (Instructor Provided)
+            // Favorites
             FavoritesView()
                 .tabItem {
                     Label("Favorites", systemImage: "heart.fill")
                 }
 
-            
-            
-            
+            // Settings
             LoginView()
-                 .tabItem {
-                     Label("Settings", systemImage: "gearshape.fill")
-                 }
+                .tabItem {
+                    Label("Settings", systemImage: "gearshape.fill")
+                }
         }
+        .preferredColorScheme(
+            selectedTheme == "light" ? .light :
+            selectedTheme == "dark" ? .dark : nil
+        )
     }
 }
 
