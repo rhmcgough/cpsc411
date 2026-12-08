@@ -107,7 +107,6 @@ class TheMealDB {
  
     
         if let jsonString = String(data: data, encoding: .utf8) {
-            print(jsonString)
         }
  
         guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
@@ -116,8 +115,6 @@ class TheMealDB {
  
         let mealResponse = try JSONDecoder().decode(MealResponse.self, from: data)
  
-        print("Status:", httpResponse.statusCode)
-        print("Meals:", mealResponse.meals?.count ?? 0)
  
         return mealResponse.meals ?? []
     }

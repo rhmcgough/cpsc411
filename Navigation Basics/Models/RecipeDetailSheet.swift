@@ -120,9 +120,6 @@ struct RecipeDetailSheet: View {
             // TEMPORARY: Simulate a slow API response
             //try await Task.sleep(for: .seconds(3))
             
-            // TEMPORARY: Simulate network failure
-            //throw URLError(.notConnectedToInternet)
-            
             let result = try await TheMealDB.shared.lookupMeal(
                 id: recipe.id
             )
